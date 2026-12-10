@@ -139,3 +139,22 @@ sensor:
     unique_id: thermwet_filtr
     value_template: "{{ value_json.wFiltr }}"
     unit_of_measurement: "%"
+
+# no direct function to set speed, using plus and minus keys in manual mode
+template:
+  - number:
+      - name: "ThermWet Speed Control"
+        unique_id: thermwet_speed_control
+        icon: mdi:fan
+        unit_of_measurement: "m³/h"
+        min: 60
+        max: 300
+        step: 10
+
+        state: >
+          {{ states('sensor.thermwet_speed') | int(60) }}
+
+        set_value:
+          - action: script.thermwet_set_speed
+            data:
+              speed: "{{ value }}"
