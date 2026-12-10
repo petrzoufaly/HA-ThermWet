@@ -1,0 +1,75 @@
+thermwet_set_speed:
+  alias: "Rekuperace - nastavení průtoku"
+  mode: single
+  max_exceeded: silent
+
+  fields:
+    speed:
+      required: true
+
+  sequence:
+    # Výpočet cíle
+    - variables:
+        target: >
+          {% set s = [300, [60, speed | float(60)] | max] | min %}
+          {{ (60 + (((s - 60) / 10) | round(0) * 10)) | int }}
+
+    # Zapnutí, pokud je vypnutá
+    - if:
+        - condition: state
+          entity_id: switch.thermwet_power
+          state: "off"
+      then:
+        - action: switch.turn_on
+          target:
+            entity_id: switch.thermwet_power
+
+        - wait_template: >
+            {{ is_state('switch.thermwet_power', 'on') }}
+          timeout: "00:00:10"
+          continue_on_timeout: false
+
+        - wait_template: >
+            {{ states('sensor.thermwet_speed') | float(-1) >= 60 }}
+          timeout: "00:00:30"
+          continue_on_timeout: false
+
+    # Zjištění aktuálního výkonu
+    - variables:
+        initial: "{{ states('sensor.thermwet_speed') | int(-1) }}"
+        steps: >
+          {{ ((target | int - initial | int) | abs / 10) | round(0) | int }}
+        direction: >
+          {{ 1 if target | int > initial | int else -1 }}
+
+    # Kontrola vstupních dat
+    - if:
+        - condition: template
+          value_template: "{{ initial | int < 60 or initial | int > 300 }}"
+      then:
+        - stop: "Neplatná hodnota senzoru"
+
+    # Odeslání všech příkazů
+    - repeat:
+        count: "{{ steps | int }}"
+        sequence:
+          - choose:
+              - conditions:
+                  - condition: template
+                    value_template: "{{ direction | int == 1 }}"
+                sequence:
+                  - action: rest_command.thermwet_speed_up
+
+              - conditions:
+                  - condition: template
+                    value_template: "{{ direction | int == -1 }}"
+                sequence:
+                  - action: rest_command.thermwet_speed_down
+
+          - delay: "00:00:02"
+
+    # Počkat na aktualizaci zpětné vazby
+    - wait_template: >
+        {{ states('sensor.thermwet_speed') | int(-1) == target | int }}
+      timeout: "00:00:30"
+      continue_on_timeout: true
