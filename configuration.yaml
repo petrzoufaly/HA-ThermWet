@@ -158,3 +158,10 @@ template:
           - action: script.thermwet_set_speed
             data:
               speed: "{{ value }}"
+
+# direct buttons to control flow speed
+rest_command:
+  thermwet_speed_up:
+    url: "http://192.168.4.1/sendIndex?BtInfo=4" #GET, PLUS
+  thermwet_speed_down:
+    url: "http://192.168.4.1/sendIndex?BtInfo=7" #GET, MINUS
